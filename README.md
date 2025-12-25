@@ -1,110 +1,174 @@
-# FHEVM Hardhat Template
+# zkElect
 
-A Hardhat-based template for developing Fully Homomorphic Encryption (FHE) enabled Solidity smart contracts using the
-FHEVM protocol by Zama.
+zkElect is a privacy-first on-chain election system that uses Zama FHEVM to keep votes encrypted while still allowing
+on-chain tallying. Anyone can create an election with 2 to 4 options, voters submit encrypted choices, and results
+remain hidden until the election ends. After the deadline, anyone can finalize the election and publish the decrypted
+counts for public verification.
 
-## Quick Start
+## Project Goals
 
-For detailed instructions see:
-[FHEVM Hardhat Quick Start Tutorial](https://docs.zama.ai/protocol/solidity-guides/getting-started/quick-start-tutorial)
+- Provide a simple, open system to create and manage elections without relying on off-chain tallying.
+- Protect voter privacy by keeping each ballot encrypted end-to-end.
+- Ensure the final results are verifiable on-chain once the election is closed.
+- Keep the UI approachable while enforcing cryptographic correctness under the hood.
 
-### Prerequisites
+## Problems Solved
+
+- **Private voting on a public chain**: Votes never appear in clear on-chain before the reveal.
+- **Trustless tallying**: Counts are accumulated using FHE operations without revealing each vote.
+- **Open finalization**: Anyone can close the election after the end time, preventing a single admin bottleneck.
+- **Auditable results**: Decrypted tallies are published on-chain with signature checks, giving verifiable outcomes.
+
+## Key Advantages
+
+- End-to-end encrypted voting with on-chain aggregation.
+- Minimal trust assumptions: voting is private; results are verifiable.
+- Straightforward election creation with a strict 2-4 candidate scope.
+- Works with standard wallets through RainbowKit and Wagmi.
+- Clear separation between encrypted state and publicly revealed results.
+
+## Core Features
+
+- **Create elections** with a name, 2-4 options, and a future end time.
+- **Encrypted voting** using the Zama relayer to produce encrypted inputs.
+- **Homomorphic tallying** directly on-chain with FHEVM.
+- **Finalize after deadline** to make encrypted tallies publicly decryptable.
+- **Publish results** using relayer-provided decryption proofs.
+
+## User Flow
+
+1. A user creates an election and sets an end time.
+2. Voters submit an encrypted choice (index of the option).
+3. The contract updates encrypted tallies without revealing votes.
+4. After the end time, anyone finalizes the election.
+5. Decrypted results are fetched from the relayer and published on-chain.
+
+## Architecture Overview
+
+- **Smart contract** (`EncryptedElection`) stores election metadata, encrypted tallies, and final public results.
+- **Relayer service** provides encrypted inputs and decryption proofs for public results.
+- **Frontend** encrypts votes via the relayer, submits writes with ethers, and reads state with viem.
+
+## Tech Stack
+
+- **Solidity + FHEVM**: Fully homomorphic encryption on-chain.
+- **Hardhat + hardhat-deploy**: Compile, test, and deploy contracts.
+- **TypeScript**: Tasks, tests, and tooling.
+- **React + Vite**: Fast, modern frontend.
+- **RainbowKit + Wagmi**: Wallet connection.
+- **viem + ethers**: Reads with viem, writes with ethers.
+- **Zama relayer SDK**: Encryption and public decryption proofs.
+
+## Directory Structure
+
+```
+zkElect/
+├── contracts/          # Solidity contracts
+├── deploy/             # Hardhat deployment scripts
+├── deployments/        # Network deployment artifacts and ABI
+├── tasks/              # Hardhat tasks
+├── test/               # Contract tests
+├── frontend/           # React + Vite frontend
+├── hardhat.config.ts   # Hardhat configuration
+└── README.md           # Project documentation
+```
+
+## Contract Behavior (EncryptedElection)
+
+- Elections require a non-empty name, 2-4 options, and a future end time.
+- Each address can vote once per election.
+- Votes are submitted as encrypted option indices.
+- Tallies are updated with homomorphic operations and remain encrypted.
+- Finalization marks encrypted tallies as publicly decryptable.
+- Publishing results verifies relayer signatures and stores the clear counts on-chain.
+
+## Frontend Notes
+
+- ABI must be copied from `deployments/sepolia` into the frontend contract bindings.
+- The frontend performs encrypted input creation via the relayer SDK.
+- Reads use viem; writes use ethers to keep signing workflows consistent.
+
+## Prerequisites
 
 - **Node.js**: Version 20 or higher
-- **npm or yarn/pnpm**: Package manager
+- **npm**: Package manager
+- **Private key**: Used for deploying to Sepolia
 
-### Installation
+## Environment Variables
 
-1. **Install dependencies**
-
-   ```bash
-   npm install
-   ```
-
-2. **Set up environment variables**
-
-   ```bash
-   npx hardhat vars set MNEMONIC
-
-   # Set your Infura API key for network access
-   npx hardhat vars set INFURA_API_KEY
-
-   # Optional: Set Etherscan API key for contract verification
-   npx hardhat vars set ETHERSCAN_API_KEY
-   ```
-
-3. **Compile and test**
-
-   ```bash
-   npm run compile
-   npm run test
-   ```
-
-4. **Deploy to local network**
-
-   ```bash
-   # Start a local FHEVM-ready node
-   npx hardhat node
-   # Deploy to local network
-   npx hardhat deploy --network localhost
-   ```
-
-5. **Deploy to Sepolia Testnet**
-
-   ```bash
-   # Deploy to Sepolia
-   npx hardhat deploy --network sepolia
-   # Verify contract on Etherscan
-   npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
-   ```
-
-6. **Test on Sepolia Testnet**
-
-   ```bash
-   # Once deployed, you can run a simple test on Sepolia.
-   npx hardhat test --network sepolia
-   ```
-
-## 📁 Project Structure
+Create a `.env` file in the project root:
 
 ```
-fhevm-hardhat-template/
-├── contracts/           # Smart contract source files
-│   └── FHECounter.sol   # Example FHE counter contract
-├── deploy/              # Deployment scripts
-├── tasks/               # Hardhat custom tasks
-├── test/                # Test files
-├── hardhat.config.ts    # Hardhat configuration
-└── package.json         # Dependencies and scripts
+PRIVATE_KEY=your_sepolia_private_key
+INFURA_API_KEY=your_infura_api_key
+ETHERSCAN_API_KEY=optional_for_verification
 ```
 
-## 📜 Available Scripts
+The Hardhat configuration loads these variables via dotenv. Do not use mnemonic phrases for deployment.
 
-| Script             | Description              |
-| ------------------ | ------------------------ |
-| `npm run compile`  | Compile all contracts    |
-| `npm run test`     | Run all tests            |
-| `npm run coverage` | Generate coverage report |
-| `npm run lint`     | Run linting checks       |
-| `npm run clean`    | Clean build artifacts    |
+## Local Development
 
-## 📚 Documentation
+Install dependencies and run the basic workflow:
 
-- [FHEVM Documentation](https://docs.zama.ai/fhevm)
-- [FHEVM Hardhat Setup Guide](https://docs.zama.ai/protocol/solidity-guides/getting-started/setup)
-- [FHEVM Testing Guide](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat/write_test)
-- [FHEVM Hardhat Plugin](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat)
+```bash
+npm install
+npm run compile
+npm run test
+```
 
-## 📄 License
+Optional local chain (for contract-level testing only):
 
-This project is licensed under the BSD-3-Clause-Clear License. See the [LICENSE](LICENSE) file for details.
+```bash
+npm run chain
+npm run deploy:localhost
+```
 
-## 🆘 Support
+## Deploy to Sepolia
 
-- **GitHub Issues**: [Report bugs or request features](https://github.com/zama-ai/fhevm/issues)
-- **Documentation**: [FHEVM Docs](https://docs.zama.ai)
-- **Community**: [Zama Discord](https://discord.gg/zama)
+```bash
+npm run deploy:sepolia
+npm run verify:sepolia -- <CONTRACT_ADDRESS>
+```
 
----
+After deployment, copy the generated ABI from `deployments/sepolia` into the frontend.
 
-**Built with ❤️ by the Zama team**
+## Frontend Setup
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+To build a production bundle:
+
+```bash
+npm run build
+```
+
+## Using the App
+
+- **Create an election**: enter a name, 2-4 options, and an end time.
+- **Vote**: select an option; the vote is encrypted before submission.
+- **Finalize**: after the end time, any user can finalize the election.
+- **Publish results**: fetch decryption output from the relayer and persist it on-chain.
+- **Read results**: once published, clear counts are visible to anyone.
+
+## Troubleshooting and Gotchas
+
+- End time must be in the future; past timestamps are rejected by the contract.
+- Options are strictly limited to 2-4 entries.
+- Results can be published only once per election.
+- Public decryption requires the relayer response and proof bundle.
+
+## Future Roadmap
+
+- Multi-chain deployments beyond Sepolia.
+- Richer election analytics and public audit views.
+- Optional eligibility gating and allowlists per election.
+- Improved UX for batching result publication flows.
+- Additional contract optimizations for larger electorates.
+
+## License
+
+This project is licensed under the BSD-3-Clause-Clear License. See `LICENSE` for details.
